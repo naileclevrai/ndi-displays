@@ -1,0 +1,219 @@
+{
+  "parent": "block/block",
+  "ambientocclusion": false,
+  "textures": {
+    "steel": "ndidisplays:block/led_bumper_steel",
+    "zinc": "ndidisplays:block/led_bumper_zinc",
+    "lock": "ndidisplays:block/led_bumper_lock",
+    "particle": "ndidisplays:block/led_bumper_steel"
+  },
+  "elements": [
+    {
+      "from": [
+        0,
+        0.3,
+        13.3
+      ],
+      "to": [
+        0.5,
+        3.3,
+        16
+      ],
+      "faces": {
+        "north": {
+          "texture": "#steel",
+          "uv": [
+            2.793,
+            1.622,
+            3.293,
+            4.622
+          ]
+        },
+        "south": {
+          "texture": "#steel",
+          "uv": [
+            2.793,
+            1.622,
+            3.293,
+            4.622
+          ]
+        },
+        "east": {
+          "texture": "#steel",
+          "uv": [
+            2.793,
+            1.622,
+            5.493,
+            4.622
+          ]
+        },
+        "west": {
+          "texture": "#steel",
+          "uv": [
+            2.793,
+            1.622,
+            5.493,
+            4.622
+          ]
+        },
+        "up": {
+          "texture": "#steel",
+          "uv": [
+            2.793,
+            1.622,
+            3.293,
+            4.322
+          ]
+        },
+        "down": {
+          "texture": "#steel",
+          "uv": [
+            2.793,
+            1.622,
+            3.293,
+            4.322
+          ]
+        }
+      },
+      "name": "end_plate"
+    },
+    {
+      "from": [
+        -0.3,
+        1.2,
+        14.2
+      ],
+      "to": [
+        0.1,
+        1.9,
+        14.9
+      ],
+      "faces": {
+        "north": {
+          "texture": "#zinc",
+          "uv": [
+            3.093,
+            2.198,
+            3.493,
+            2.898
+          ]
+        },
+        "south": {
+          "texture": "#zinc",
+          "uv": [
+            3.093,
+            2.198,
+            3.493,
+            2.898
+          ]
+        },
+        "east": {
+          "texture": "#zinc",
+          "uv": [
+            3.093,
+            2.198,
+            3.793,
+            2.898
+          ]
+        },
+        "west": {
+          "texture": "#zinc",
+          "uv": [
+            3.093,
+            2.198,
+            3.793,
+            2.898
+          ]
+        },
+        "up": {
+          "texture": "#zinc",
+          "uv": [
+            3.093,
+            2.198,
+            3.493,
+            2.898
+          ]
+        },
+        "down": {
+          "texture": "#zinc",
+          "uv": [
+            3.093,
+            2.198,
+            3.493,
+            2.898
+          ]
+        }
+      },
+      "name": "end_bolt_a"
+    },
+    {
+      "from": [
+        -0.3,
+        1.2,
+        15.0
+      ],
+      "to": [
+        0.1,
+        1.9,
+        15.7
+      ],
+      "faces": {
+        "north": {
+          "texture": "#zinc",
+          "uv": [
+            3.261,
+            2.286,
+            3.661,
+            2.986
+          ]
+        },
+        "south": {
+          "texture": "#zinc",
+          "uv": [
+            3.261,
+            2.286,
+            3.661,
+            2.986
+          ]
+        },
+        "east": {
+          "texture": "#zinc",
+          "uv": [
+            3.261,
+            2.286,
+            3.961,
+            2.986
+          ]
+        },
+        "west": {
+          "texture": "#zinc",
+          "uv": [
+            3.261,
+            2.286,
+            3.961,
+            2.986
+          ]
+        },
+        "up": {
+          "texture": "#zinc",
+          "uv": [
+            3.261,
+            2.286,
+            3.661,
+            2.986
+          ]
+        },
+        "down": {
+          "texture": "#zinc",
+          "uv": [
+            3.261,
+            2.286,
+            3.661,
+            2.986
+          ]
+        }
+      },
+      "name": "end_bolt_b"
+    }
+  ]
+}
