@@ -18,8 +18,8 @@ import java.util.function.BiFunction;
  *
  * <p>What it says to CSC about the {@link LedBumperBlock LED bumper}:
  * <ul>
- * <li>{@code registerTarget}: the hook bears on the bumper's shackle, which sits on the screen
- * plane at the back of its cell, lower than where a bare hook hangs. The chain is drawn down to it.</li>
+ * <li>{@code registerTarget}: the hook bears on the bumper's shackle, lower than where a bare hook
+ * hangs (and, for a wall bar, on the screen plane at the back of its cell). The chain is drawn down to it.</li>
  * <li>{@code registerLoad}: a hook hanging in the cell right behind a bumper (the screen plane is
  * on the edge between the two cells) carries that bumper.</li>
  * </ul>
@@ -95,7 +95,7 @@ public final class CscHoists {
             BlockPos n = cell.relative(d);
             BlockState b = level.getBlockState(n);
             if (LedBumperBlock.isBumper(b) && !b.getValue(LedBumperBlock.CLAMPED)
-                    && LedBumperBlock.cellBehind(b, n).equals(cell)) {
+                    && cell.equals(LedBumperBlock.cellBehind(b, n))) {
                 return n;
             }
         }

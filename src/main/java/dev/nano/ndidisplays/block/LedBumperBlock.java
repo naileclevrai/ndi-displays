@@ -28,10 +28,12 @@ import java.util.Map;
  * through the hole for the hook of a chain hoist. Under a truss the shackle gives way to a
  * truss adapter: two straps up to a half-coupler on the bottom chord.
  *
- * <p>The bar sits in the cell above a cabinet, on the cabinet's own plane (the back of the
- * cell, like {@link LedPanelBlock}), so {@link #FACING} is the facing of the screen it
- * carries. Bumpers side by side on one wall join into one bar ({@link #JOINED_LEFT},
- * {@link #JOINED_RIGHT}): the end plates only close the outer ends.
+ * <p>On a wall the bar sits in the cell above a cabinet, on the cabinet's own plane (the back
+ * of the cell, like {@link LedPanelBlock}), so {@link #FACING} is the facing of the screen it
+ * carries. {@link #FLAT}: the bar lies on top of an LED ceiling tile instead (picture facing
+ * down), in the middle of its cell, and FACING only sets the direction it runs. Bumpers side by
+ * side join into one bar ({@link #JOINED_LEFT}, {@link #JOINED_RIGHT}): splice plates bolt them
+ * together and the end plates only close the outer ends.
  *
  * <p>Concert Stage Craft carries it as a hoist load (namespace {@code ndi*} and the
  * {@code concertstage:hoist_load} tag) with the cabinets hanging under it, and draws its
@@ -46,21 +48,31 @@ public class LedBumperBlock extends HorizontalDirectionalBlock {
     public static final BooleanProperty JOINED_RIGHT = BooleanProperty.create("joined_right");
     /** A truss right above: the bar hangs on a truss adapter instead of a shackle. */
     public static final BooleanProperty CLAMPED = BooleanProperty.create("clamped");
+    /** Lying on top of an LED ceiling tile (screen facing down) rather than on a wall cabinet. */
+    public static final BooleanProperty FLAT = BooleanProperty.create("flat");
 
     /**
      * Where the hook of a hoist bears, in the north-authored model frame (px): the inside of the
      * shackle bow, over the pickup hole, on the cabinet plane.
      */
     public static final double CROWN_X = 8.0, CROWN_Y = 7.4, CROWN_Z = 14.75;
+    /** Tube centre (px, north frame) of a flat bar: the middle of the cell. */
+    public static final double FLAT_Z = 8.0;
 
-    private static final Map<Direction, VoxelShape> SHAPES = new EnumMap<>(Direction.class);
-    private static final Map<Direction, VoxelShape> SHAPES_CLAMPED = new EnumMap<>(Direction.class);
+    /** Shapes by facing, then [flat][clamped]. */
+    private static final Map<Direction, VoxelShape[][]> SHAPES = new EnumMap<>(Direction.class);
 
     static {
         for (Direction d : Direction.Plane.HORIZONTAL) {
-            VoxelShape bar = Shapes.or(box(d, 0, 0, 13.25, 16, 3.2, 16), box(d, 1, 3, 14.4, 15, 5.5, 15.1));
-            SHAPES.put(d, Shapes.or(bar, box(d, 7.4, 3.8, 13.3, 8.6, 8.2, 16)));
-            SHAPES_CLAMPED.put(d, Shapes.or(bar, box(d, 6.5, 3.8, 13.3, 9.5, 16, 16)));
+            VoxelShape[][] byKind = new VoxelShape[2][2];
+            for (int flat = 0; flat < 2; flat++) {
+                double zc = flat == 1 ? FLAT_Z : CROWN_Z;
+                double z0 = Math.max(0, zc - 2.7), z1 = Math.min(16, zc + 2.4);   // front: lock levers
+                VoxelShape bar = Shapes.or(box(d, 0, 0, z0, 16, 3.2, z1), box(d, 1.5, 3, zc - 1.2, 14.5, 5.6, zc + 1.2));
+                byKind[flat][0] = Shapes.or(bar, box(d, 7.2, 3.6, Math.max(0, zc - 1.5), 8.8, 8.2, Math.min(16, zc + 1.5)));
+                byKind[flat][1] = Shapes.or(bar, box(d, 6.9, 3.6, Math.max(0, zc - 1.5), 9.1, 16, Math.min(16, zc + 1.5)));
+            }
+            SHAPES.put(d, byKind);
         }
     }
 
@@ -70,12 +82,13 @@ public class LedBumperBlock extends HorizontalDirectionalBlock {
                 .setValue(FACING, Direction.NORTH)
                 .setValue(JOINED_LEFT, false)
                 .setValue(JOINED_RIGHT, false)
-                .setValue(CLAMPED, false));
+                .setValue(CLAMPED, false)
+                .setValue(FLAT, false));
     }
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-        builder.add(FACING, JOINED_LEFT, JOINED_RIGHT, CLAMPED);
+        builder.add(FACING, JOINED_LEFT, JOINED_RIGHT, CLAMPED, FLAT);
     }
 
     /**
@@ -103,15 +116,21 @@ public class LedBumperBlock extends HorizontalDirectionalBlock {
 
     /** World point the hook of a hoist bears on when it carries this bumper. */
     public static Vec3 shackleCrown(BlockState state, BlockPos pos) {
-        Vec3 local = turn(state.getValue(FACING), CROWN_X, CROWN_Y, CROWN_Z);
+        double z = state.getValue(FLAT) ? FLAT_Z : CROWN_Z;
+        Vec3 local = turn(state.getValue(FACING), CROWN_X, CROWN_Y, z);
         return local.add(pos.getX(), pos.getY(), pos.getZ());
     }
 
     /**
      * The cell next to this bumper that is closest to its shackle: the bar hugs the back of its
      * own cell, so a hoist whose hook hangs one cell behind the screen line still reaches it.
+     * A flat bar has its shackle in the middle of its cell: null.
      */
+    @Nullable
     public static BlockPos cellBehind(BlockState state, BlockPos pos) {
+        if (state.getValue(FLAT)) {
+            return null;
+        }
         return pos.relative(state.getValue(FACING).getOpposite());
     }
 
@@ -140,13 +159,18 @@ public class LedBumperBlock extends HorizontalDirectionalBlock {
         Direction facing = state.getValue(FACING);
         Direction right = facing.getCounterClockWise();
         return state
-                .setValue(JOINED_RIGHT, sameWall(level.getBlockState(pos.relative(right)), facing))
-                .setValue(JOINED_LEFT, sameWall(level.getBlockState(pos.relative(right.getOpposite())), facing))
+                .setValue(JOINED_RIGHT, sameBar(level.getBlockState(pos.relative(right)), state))
+                .setValue(JOINED_LEFT, sameBar(level.getBlockState(pos.relative(right.getOpposite())), state))
                 .setValue(CLAMPED, isTruss(level.getBlockState(pos.above())));
     }
 
-    private static boolean sameWall(BlockState other, Direction facing) {
-        return other.getBlock() instanceof LedBumperBlock && other.getValue(FACING) == facing;
+    /** Same run of bar: same direction and same placement (a flat bar runs either way). */
+    private static boolean sameBar(BlockState other, BlockState state) {
+        if (!(other.getBlock() instanceof LedBumperBlock) || other.getValue(FLAT) != state.getValue(FLAT)) {
+            return false;
+        }
+        Direction a = other.getValue(FACING), b = state.getValue(FACING);
+        return state.getValue(FLAT) ? a.getAxis() == b.getAxis() : a == b;
     }
 
     @Override
@@ -154,14 +178,21 @@ public class LedBumperBlock extends HorizontalDirectionalBlock {
     public BlockState getStateForPlacement(BlockPlaceContext ctx) {
         BlockState below = ctx.getLevel().getBlockState(ctx.getClickedPos().below());
         Direction facing;
+        boolean flat = false;
         if (below.getBlock() instanceof LedPanelBlock && !below.getValue(LedPanelBlock.DIAGONAL)) {
             facing = below.getValue(LedPanelBlock.FACING);      // the bar takes the plane of its cabinet
+        } else if (below.getBlock() instanceof LedFloorBlock tile && tile.isCeiling()) {
+            // on top of a ceiling tile (pixels facing down): the bar lies flat, running across the view
+            flat = true;
+            facing = ctx.getHorizontalDirection().getOpposite();
         } else if (below.getBlock() instanceof LedBumperBlock) {
             facing = below.getValue(FACING);
+            flat = below.getValue(FLAT);
         } else {
             facing = ctx.getHorizontalDirection().getOpposite();
         }
-        return connect(defaultBlockState().setValue(FACING, facing), ctx.getLevel(), ctx.getClickedPos());
+        return connect(defaultBlockState().setValue(FACING, facing).setValue(FLAT, flat),
+                ctx.getLevel(), ctx.getClickedPos());
     }
 
     @Override
@@ -174,6 +205,6 @@ public class LedBumperBlock extends HorizontalDirectionalBlock {
     @Override
     @SuppressWarnings("deprecation")
     public VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext ctx) {
-        return (state.getValue(CLAMPED) ? SHAPES_CLAMPED : SHAPES).get(state.getValue(FACING));
+        return SHAPES.get(state.getValue(FACING))[state.getValue(FLAT) ? 1 : 0][state.getValue(CLAMPED) ? 1 : 0];
     }
 }
