@@ -45,6 +45,7 @@ public class FloorConfigScreen extends Screen {
 
     private EditBox sourceBox;
     private NdiSourcePicker picker;
+    private CycleButton<Integer> patternButton;
 
     public FloorConfigScreen(LedFloorBlockEntity floor) {
         super(Component.translatable("gui.ndidisplays.floor.title"));
@@ -65,13 +66,23 @@ public class FloorConfigScreen extends Screen {
         sourceBox = new EditBox(font, left, y, 264, 18, Component.translatable("gui.ndidisplays.source"));
         sourceBox.setMaxLength(LedFloorBlockEntity.MAX_SOURCE_NAME);
         sourceBox.setValue(source);
-        sourceBox.setResponder(value -> source = value);
+        sourceBox.setResponder(value -> {
+            // A new NDI source means video: a test pattern left on would keep hiding it.
+            if (!value.isBlank() && !value.trim().equals(source.trim()) && patternButton != null) {
+                pattern = 0;
+                patternButton.setValue(0);
+            }
+            source = value;
+        });
         addRenderableWidget(sourceBox);
         y += 22;
 
         picker = new NdiSourcePicker(3, this::addRenderableWidget, this::removeWidget, name -> {
-            source = name;
             sourceBox.setValue(name);
+            pattern = 0;                       // picking a source always shows it, never a test pattern
+            if (patternButton != null) {
+                patternButton.setValue(0);
+            }
         });
         picker.init(left, y);
         y += picker.height() + 12;
@@ -82,7 +93,7 @@ public class FloorConfigScreen extends Screen {
                 .displayOnlyValue()
                 .create(left, y, 130, 18, Component.translatable("gui.ndidisplays.pitch"),
                         (btn, val) -> pxPerBlock = val));
-        addRenderableWidget(CycleButton.<Integer>builder(idx -> PATTERN_NAMES[idx])
+        patternButton = addRenderableWidget(CycleButton.<Integer>builder(idx -> PATTERN_NAMES[idx])
                 .withValues(range(PATTERN_NAMES.length))
                 .withInitialValue(pattern)
                 .displayOnlyValue()
