@@ -47,9 +47,22 @@ public class FloorConfigScreen extends Screen {
     private NdiSourcePicker picker;
     private CycleButton<Integer> patternButton;
 
+    /**
+     * The tile the player clicked. Settings are read from the anchor ({@link #floor}), but every
+     * change is sent for this tile: the server applies it to the whole floor from any of its
+     * tiles, and only accepts a position within reach. On a long floor or ceiling the anchor
+     * is a far corner, often past that reach, and the change was silently dropped.
+     */
+    private final LedFloorBlockEntity target;
+
     public FloorConfigScreen(LedFloorBlockEntity floor) {
+        this(floor, floor);
+    }
+
+    public FloorConfigScreen(LedFloorBlockEntity floor, LedFloorBlockEntity clicked) {
         super(Component.translatable("gui.ndidisplays.floor.title"));
         this.floor = floor;
+        this.target = clicked;
         this.source = floor.getSourceName();
         this.pxPerBlock = closestPreset(floor.getPixelsPerBlock());
         this.brightness = floor.getBrightness();
@@ -115,7 +128,7 @@ public class FloorConfigScreen extends Screen {
                 .bounds(left, y, 130, 18).build());
         addRenderableWidget(Button.builder(Component.translatable("gui.ndidisplays.processor.open"), b ->
                         net.minecraft.client.Minecraft.getInstance().setScreen(
-                                new VideoProcessorScreen(this, floor.getBlockPos(),
+                                new VideoProcessorScreen(this, target.getBlockPos(),
                                         source.trim(), floor.crop())))
                 .bounds(left + 134, y, 130, 18).build());
         y += 26;
@@ -128,7 +141,7 @@ public class FloorConfigScreen extends Screen {
 
     private void apply() {
         NetworkHandler.CHANNEL.sendToServer(new UpdateFloorConfigPacket(
-                floor.getBlockPos(), sourceBox.getValue().trim(), pxPerBlock, brightness, gamma, pattern));
+                target.getBlockPos(), sourceBox.getValue().trim(), pxPerBlock, brightness, gamma, pattern));
         onClose();
     }
 
