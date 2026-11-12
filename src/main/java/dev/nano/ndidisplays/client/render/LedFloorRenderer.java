@@ -95,10 +95,12 @@ public class LedFloorRenderer implements BlockEntityRenderer<LedFloorBlockEntity
         Vec3 fv = Vec3.atLowerCornerOf(floor.facing().getNormal());
         if (!floor.isShaped()) {
             if (ceiling) {
-                vertex(builder, mat, p00, 0.0F, 1.0F);
-                vertex(builder, mat, p01, 0.0F, 0.0F);
-                vertex(builder, mat, p11, 1.0F, 0.0F);
-                vertex(builder, mat, p10, 1.0F, 1.0F);
+                // Seen from below, the floor's right runs to the viewer's left: u is mirrored
+                // back so the picture reads the right way round from the audience.
+                vertex(builder, mat, p00, 1.0F, 1.0F);
+                vertex(builder, mat, p01, 1.0F, 0.0F);
+                vertex(builder, mat, p11, 0.0F, 0.0F);
+                vertex(builder, mat, p10, 0.0F, 1.0F);
             } else {
                 vertex(builder, mat, p00, 0.0F, 1.0F);
                 vertex(builder, mat, p10, 1.0F, 1.0F);
@@ -116,10 +118,10 @@ public class LedFloorRenderer implements BlockEntityRenderer<LedFloorBlockEntity
                 float vB = 1.0F - run[2] / (float) floor.depth();
                 float vT = 1.0F - (run[2] + 1) / (float) floor.depth();
                 if (ceiling) {
-                    vertex(builder, mat, bl, u0, vB);
-                    vertex(builder, mat, bl.add(fv), u0, vT);
-                    vertex(builder, mat, br.add(fv), u1, vT);
-                    vertex(builder, mat, br, u1, vB);
+                    vertex(builder, mat, bl, 1.0F - u0, vB);
+                    vertex(builder, mat, bl.add(fv), 1.0F - u0, vT);
+                    vertex(builder, mat, br.add(fv), 1.0F - u1, vT);
+                    vertex(builder, mat, br, 1.0F - u1, vB);
                 } else {
                     vertex(builder, mat, bl, u0, vB);
                     vertex(builder, mat, br, u1, vB);
@@ -229,10 +231,11 @@ public class LedFloorRenderer implements BlockEntityRenderer<LedFloorBlockEntity
         VertexConsumer vc = buffers.getBuffer(RenderType.entityTranslucentEmissive(tex));
         if (!floor.isShaped()) {
             if (ceiling) {
-                compatVertex(vc, mat, p00, crop.u0(), crop.v1(), normal, cr * bright, cg * bright, cb * bright);
-                compatVertex(vc, mat, p01, crop.u0(), crop.v0(), normal, cr * bright, cg * bright, cb * bright);
-                compatVertex(vc, mat, p11, crop.u1(), crop.v0(), normal, cr * bright, cg * bright, cb * bright);
-                compatVertex(vc, mat, p10, crop.u1(), crop.v1(), normal, cr * bright, cg * bright, cb * bright);
+                // mirrored in u, as above
+                compatVertex(vc, mat, p00, crop.u1(), crop.v1(), normal, cr * bright, cg * bright, cb * bright);
+                compatVertex(vc, mat, p01, crop.u1(), crop.v0(), normal, cr * bright, cg * bright, cb * bright);
+                compatVertex(vc, mat, p11, crop.u0(), crop.v0(), normal, cr * bright, cg * bright, cb * bright);
+                compatVertex(vc, mat, p10, crop.u0(), crop.v1(), normal, cr * bright, cg * bright, cb * bright);
             } else {
                 compatVertex(vc, mat, p00, crop.u0(), crop.v1(), normal, cr * bright, cg * bright, cb * bright);
                 compatVertex(vc, mat, p10, crop.u1(), crop.v1(), normal, cr * bright, cg * bright, cb * bright);
@@ -250,10 +253,12 @@ public class LedFloorRenderer implements BlockEntityRenderer<LedFloorBlockEntity
                 float vB = crop.v0() + crop.dv() * (1.0F - run[2] / (float) floor.depth());
                 float vT = crop.v0() + crop.dv() * (1.0F - (run[2] + 1) / (float) floor.depth());
                 if (ceiling) {
-                    compatVertex(vc, mat, bl, u0, vB, normal, cr * bright, cg * bright, cb * bright);
-                    compatVertex(vc, mat, bl.add(fv), u0, vT, normal, cr * bright, cg * bright, cb * bright);
-                    compatVertex(vc, mat, br.add(fv), u1, vT, normal, cr * bright, cg * bright, cb * bright);
-                    compatVertex(vc, mat, br, u1, vB, normal, cr * bright, cg * bright, cb * bright);
+                    float m0 = crop.u0() + crop.u1() - u0;
+                    float m1 = crop.u0() + crop.u1() - u1;
+                    compatVertex(vc, mat, bl, m0, vB, normal, cr * bright, cg * bright, cb * bright);
+                    compatVertex(vc, mat, bl.add(fv), m0, vT, normal, cr * bright, cg * bright, cb * bright);
+                    compatVertex(vc, mat, br.add(fv), m1, vT, normal, cr * bright, cg * bright, cb * bright);
+                    compatVertex(vc, mat, br, m1, vB, normal, cr * bright, cg * bright, cb * bright);
                 } else {
                     compatVertex(vc, mat, bl, u0, vB, normal, cr * bright, cg * bright, cb * bright);
                     compatVertex(vc, mat, br, u1, vB, normal, cr * bright, cg * bright, cb * bright);
