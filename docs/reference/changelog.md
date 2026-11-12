@@ -7,6 +7,15 @@ Current artifact: **`ndidisplays-1.20.1-1.4.1-beta.1-all.jar`** — Minecraft **
 
 ## [Unreleased]
 
+### Added
+
+- [LED Wall Bumper](/blocks/led-bumper) (`led_bumper`): the flying bar on top of an LED wall, with a shackle for a Concert Stage Craft chain hoist or a truss adapter under a truss. The hoist lifts the bumper and the wall under it; its hook is drawn onto the shackle.
+- [Pro Monitor](/blocks/pro-monitor#hanging-upside-down): click the underside of a block to hang it upside down by its foot. The picture stays upright, the hitbox follows, and it rides a lifted CSC truss.
+
+### Fixed
+
+- [Pro Monitor](/blocks/pro-monitor) hitbox turns with the monitor when it faces east or west.
+
 ## [1.4.1-beta.1] - 2026-10-14
 
 CurseForge beta.

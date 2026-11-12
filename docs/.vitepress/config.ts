@@ -50,6 +50,7 @@ export default defineConfig({
           { text: 'LED Wall Panel', link: '/blocks/led-panel' },
           { text: 'Blow-Through Panel', link: '/blocks/blow-through-panel' },
           { text: 'LED Floor Tile', link: '/blocks/led-floor' },
+          { text: 'LED Wall Bumper', link: '/blocks/led-bumper' },
           { text: 'Round LED Screen', link: '/blocks/round-screen' },
           { text: 'Spherical LED Screen', link: '/blocks/sphere-screen' },
           { text: 'Curved LED Screen', link: '/blocks/curved-screen' },
