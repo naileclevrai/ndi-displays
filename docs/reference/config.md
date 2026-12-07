@@ -1,6 +1,6 @@
 # Client config
 
-File: `config/ndidisplays-client.toml` (client only). The server never talks NDI.
+File: `config/ndidisplays-client.toml` (client only).
 
 Values below are the **defaults** from `ClientConfig.java`.
 
@@ -16,6 +16,15 @@ Values below are the **defaults** from `ClientConfig.java`.
 Both range settings are also on the mod's options page: Mods, NDI Stage Displays, Config.
 
 See [Multiplayer](/guide/multiplayer).
+
+## `[relay]`
+
+| Key | Default | Meaning |
+|-----|---------|---------|
+| `mode` | `AUTO` | `AUTO`: draw a source from the server relay only when this machine cannot see it. `ALWAYS`: prefer the relay. `OFF`: local NDI only. |
+| `share` | `AUTO` | Upload this machine's NDI sources for players who cannot receive them. `AUTO`: only when hosting a LAN world. `ALWAYS`: the venue / operator machine. `NEVER`: never. |
+
+Both are also on the mod's options page. See [Server relay](/guide/multiplayer#server-relay).
 
 ## `[drone_pad]`
 
@@ -103,3 +112,17 @@ Chain hoist size and speed caps. Hitting a cap is a fault, never a partial lift.
 | `maxMotorsPerRig` | `8` | Motors allowed on one structure. |
 
 [Chain Hoist](/blocks/chain-hoist).
+
+## `[relay]`
+
+File: `config/ndidisplays-relay.toml` (common, the server decides).
+
+| Key | Default | Meaning |
+|-----|---------|---------|
+| `enabled` | `true` | Relay NDI pictures to players over the Minecraft connection. |
+| `serverNdi` | `true` | Dedicated server only: receive sources on the server machine (needs the NDI runtime there). |
+| `maxWidth` | `960` | Relayed frames are scaled to this width, pixels (160–3840). |
+| `fps` | `30` | Highest frame rate per relayed source (1–60). |
+| `quality` | `0.72` | JPEG quality (0.1–1.0). |
+
+[Server relay](/guide/multiplayer#server-relay).

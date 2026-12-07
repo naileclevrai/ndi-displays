@@ -29,8 +29,8 @@ import java.util.Map;
  *
  * The pass reuses the NDI capture engine (the machinery that already renders the world from
  * arbitrary cameras with all its restore/isolation hygiene) pointed at a private depth target.
- * One projector refreshes per frame, round-robin; a lone projector gets per-frame shadows, five
- * share a 5-frame cadence. The shadow camera renders a symmetric padded frustum that covers
+ * Projectors share an adaptive refresh budget, refreshing the stalest visible map first.
+ * The shadow camera renders a symmetric padded frustum that covers
  * whatever lens shift and keystone push outside the base cone; the lookup matrix stored here is
  * the one the pass really used, so the compare never drifts from the render.
  */
@@ -47,6 +47,10 @@ public final class ProjectorShadows {
 
     /** Projectors not rendered for this long lose their map (and its GPU memory). */
     private static final long EXPIRE_MS = 10_000L;
+    // A depth pass is a complete extra world render. Share a 30 Hz ceiling across
+    // all projectors, and spend at most 15% of wall time when passes are expensive.
+    private static long nextPassNanos;
+    private static double passCostNanos = 1_000_000.0;
 
     /** True while the depth pass renders, so drapes and frustum lines stay out of their own map. */
     public static boolean inDepthPass;
@@ -106,7 +110,11 @@ public final class ProjectorShadows {
             }
         }
 
-        // One depth pass per frame: the stalest live projector.
+        long start = System.nanoTime();
+        if (start < nextPassNanos) {
+            return;
+        }
+        // Refresh the stalest visible projector; never burst to catch up.
         Shadow due = null;
         for (Shadow s : SHADOWS.values()) {
             if (now - s.lastSeen > 250L) {
@@ -121,6 +129,9 @@ public final class ProjectorShadows {
         }
         due.lastPass = now;
         renderDepth(mc, due);
+        long end = System.nanoTime();
+        passCostNanos += (end - start - passCostNanos) * 0.2;
+        nextPassNanos = end + Math.max(33_333_333L, (long) (passCostNanos / 0.15) - (end - start));
     }
 
     private static void renderDepth(Minecraft mc, Shadow shadow) {
@@ -182,5 +193,7 @@ public final class ProjectorShadows {
             s.target.destroyBuffers();
         }
         SHADOWS.clear();
+        nextPassNanos = 0;
+        passCostNanos = 1_000_000.0;
     }
 }

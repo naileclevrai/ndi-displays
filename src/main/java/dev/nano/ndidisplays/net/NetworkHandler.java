@@ -15,7 +15,8 @@ public final class NetworkHandler {
     /** A radio remote reaches across a venue; the chunk sweep bounds it in practice. */
     private static final double MAX_REMOTE_DISTANCE_SQR = 192.0 * 192.0;
 
-    private static final String PROTOCOL = "1";
+    // 2: NDI relay packets (catalog, subscribe, offer, upload, frame slices).
+    private static final String PROTOCOL = "2";
 
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(NdiDisplays.MODID, "main"),
@@ -221,5 +222,15 @@ public final class NetworkHandler {
                 WinchMotionPacket::encode,
                 WinchMotionPacket::decode,
                 WinchMotionPacket::handle);
+        CHANNEL.registerMessage(id++, RelayCatalogPacket.class,
+                RelayCatalogPacket::encode, RelayCatalogPacket::decode, RelayCatalogPacket::handle);
+        CHANNEL.registerMessage(id++, RelaySubscribePacket.class,
+                RelaySubscribePacket::encode, RelaySubscribePacket::decode, RelaySubscribePacket::handle);
+        CHANNEL.registerMessage(id++, RelayOfferPacket.class,
+                RelayOfferPacket::encode, RelayOfferPacket::decode, RelayOfferPacket::handle);
+        CHANNEL.registerMessage(id++, RelayUploadPacket.class,
+                RelayUploadPacket::encode, RelayUploadPacket::decode, RelayUploadPacket::handle);
+        CHANNEL.registerMessage(id++, RelayChunkPacket.class,
+                RelayChunkPacket::encode, RelayChunkPacket::decode, RelayChunkPacket::handle);
     }
 }

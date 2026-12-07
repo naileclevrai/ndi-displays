@@ -600,6 +600,10 @@ public final class CameraFeedManager {
         CAPTURE_TARGETS.clear();
         CAPTURE_TARGET_LAST_USED.clear();
         captureTarget = null;
+        if (sacrificial != null) {
+            sacrificial.destroyBuffers();
+            sacrificial = null;
+        }
         dropShoulderFrame();
     }
 
@@ -890,7 +894,15 @@ public final class CameraFeedManager {
                 : (CAPTURES_PER_FRAME_OVERRIDE != null
                         ? Math.max(1, CAPTURES_PER_FRAME_OVERRIDE) : adaptiveBudget);
 
+        long captureStart = System.nanoTime();
+        double captureBudgetMs = 1000.0 / TARGET_GAME_FPS * CAPTURE_LOAD;
         for (int slot = 0; slot < budget; slot++) {
+            // Count alone cannot bound a burst of expensive world renders. Leave
+            // time for the player frame, while allowing one capture to make progress.
+            if (slot > 0 && CAPTURES_PER_FRAME_OVERRIDE == null
+                    && (System.nanoTime() - captureStart) / 1_000_000.0 + captureMsAvg > captureBudgetMs) {
+                break;
+            }
             Feed due = null;
             int watched = 0;
             for (Feed feed : FEEDS.values()) {

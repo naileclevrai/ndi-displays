@@ -42,6 +42,28 @@ public class NdiOptionsScreen extends Screen {
                         }));
         y += 36;
 
+        addRenderableWidget(CycleButton.<ClientConfig.RelayMode>builder(
+                        m -> Component.translatable("gui.ndidisplays.options.relay_mode." + m.name().toLowerCase()))
+                .withValues(ClientConfig.RelayMode.values())
+                .withInitialValue(ClientConfig.RELAY_MODE.get())
+                .create(left, y, 320, 20, Component.translatable("gui.ndidisplays.options.relay_mode"),
+                        (b, val) -> {
+                            ClientConfig.RELAY_MODE.set(val);
+                            ClientConfig.SPEC.save();
+                        }));
+        y += 24;
+
+        addRenderableWidget(CycleButton.<ClientConfig.ShareMode>builder(
+                        m -> Component.translatable("gui.ndidisplays.options.relay_share." + m.name().toLowerCase()))
+                .withValues(ClientConfig.ShareMode.values())
+                .withInitialValue(ClientConfig.RELAY_SHARE.get())
+                .create(left, y, 320, 20, Component.translatable("gui.ndidisplays.options.relay_share"),
+                        (b, val) -> {
+                            ClientConfig.RELAY_SHARE.set(val);
+                            ClientConfig.SPEC.save();
+                        }));
+        y += 36;
+
         addRenderableWidget(Button.builder(Component.translatable("gui.ndidisplays.pad.open"),
                 b -> {
                     if (minecraft != null) {
@@ -60,7 +82,7 @@ public class NdiOptionsScreen extends Screen {
         renderBackground(graphics);
         graphics.drawCenteredString(font, title, width / 2, 14, 0xFFFFFF);
         graphics.drawCenteredString(font, Component.translatable("gui.ndidisplays.options.range_hint"),
-                width / 2, 104, 0xA0A0A0);
+                width / 2, 88, 0xA0A0A0);
         super.render(graphics, mouseX, mouseY, partialTick);
     }
 

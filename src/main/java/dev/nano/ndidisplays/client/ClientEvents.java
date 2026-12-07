@@ -109,11 +109,13 @@ public final class ClientEvents {
     @SubscribeEvent
     public static void onLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
         lastLevel = null;
+        dev.nano.ndidisplays.client.relay.RelayClient.clear();
         NdiManager.shutdownAll();
         CameraFeedManager.shutdownAll();
         dev.nano.ndidisplays.client.ndi.RouterManager.shutdownAll();
         dev.nano.ndidisplays.client.ndi.RackRouters.shutdownAll();
         dev.nano.ndidisplays.client.render.ProjectorShadows.clearAll();
+        dev.nano.ndidisplays.client.render.LedWallBaker.clearAll();
         if (dev.nano.ndidisplays.client.render.LedWallRenderer.SHIMMER_LOADED) {
             dev.nano.ndidisplays.client.render.ShimmerSphereLights.clearAll();
             dev.nano.ndidisplays.client.render.ScreenLights.clearAll();

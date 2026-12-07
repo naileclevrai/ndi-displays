@@ -60,7 +60,14 @@ public final class LedWallBaker {
         int height;
         ResourceLocation location;
         long lastUsed;
+        BakeState state;
     }
+
+    // Include every shader/geometry input: frozen video and static patterns can
+    // reuse their texture without redrawing millions of pixels or building mipmaps.
+    private record BakeState(int texture, long revision, WallScanner.WallInfo wall,
+                             int pixels, int mode, float brightness, float gamma,
+                             float u0, float v0, float u1, float v1, boolean transparent) {}
 
     private static final Map<BlockPos, Baked> BAKED = new HashMap<>();
     private static final Map<BlockPos, LedPanelBlockEntity> QUEUE = new HashMap<>();
@@ -142,6 +149,13 @@ public final class LedWallBaker {
             sourceTex = FallbackTextures.white();
         }
 
+        long revision = 0;
+        if (mode == 0) {
+            var stream = dev.nano.ndidisplays.client.ndi.NdiManager.acquire(be.getSourceName());
+            if (stream != null) {
+                revision = stream.getUploadedFrameSequence();
+            }
+        }
         int pxPerBlock = be.getPixelsPerBlock();
         float gridW = pxPerBlock * wall.width();
         float gridH = pxPerBlock * wall.height();
@@ -152,6 +166,12 @@ public final class LedWallBaker {
 
         Baked baked = BAKED.computeIfAbsent(be.getBlockPos(), pos -> new Baked());
         baked.lastUsed = System.currentTimeMillis();
+        BakeState state = new BakeState(sourceTex, revision, wall, pxPerBlock, mode,
+                be.getEffectiveBrightness(), be.getGamma(), be.crop().u0(), be.crop().v0(),
+                be.crop().u1(), be.crop().v1(), be.isBlowThrough());
+        if (state.equals(baked.state)) {
+            return;
+        }
         if (baked.texId == 0 || baked.width != width || baked.height != height) {
             allocate(baked, width, height);
         }
@@ -193,6 +213,7 @@ public final class LedWallBaker {
         // Mipmaps supply the distance fade the live shader would otherwise compute.
         GlStateManager._bindTexture(baked.texId);
         GL30C.glGenerateMipmap(GL11C.GL_TEXTURE_2D);
+        baked.state = state;
         GlStateManager._bindTexture(0);
         GlStateManager._glBindFramebuffer(GL30C.GL_FRAMEBUFFER, 0);
     }
@@ -251,16 +272,28 @@ public final class LedWallBaker {
         while (it.hasNext()) {
             Baked baked = it.next().getValue();
             if (now - baked.lastUsed > IDLE_EVICT_MS) {
-                if (baked.location != null) {
-                    Minecraft.getInstance().getTextureManager().release(baked.location);
-                } else if (baked.texId != 0) {
-                    GlStateManager._deleteTexture(baked.texId);
-                }
-                if (baked.fbo != 0) {
-                    GlStateManager._glDeleteFramebuffers(baked.fbo);
-                }
+                release(baked);
                 it.remove();
             }
         }
     }
+
+    /** Logout: release large baked textures immediately, including pending owners. */
+    public static void clearAll() {
+        QUEUE.clear();
+        BAKED.values().forEach(LedWallBaker::release);
+        BAKED.clear();
+    }
+
+    private static void release(Baked baked) {
+        if (baked.location != null) {
+            Minecraft.getInstance().getTextureManager().release(baked.location);
+        } else if (baked.texId != 0) {
+            GlStateManager._deleteTexture(baked.texId);
+        }
+        if (baked.fbo != 0) {
+            GlStateManager._glDeleteFramebuffers(baked.fbo);
+        }
+    }
+
 }

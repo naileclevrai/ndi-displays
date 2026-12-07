@@ -7,6 +7,14 @@ Current artifact: **`ndidisplays-1.20.1-1.4.1-beta.1-all.jar`** — Minecraft **
 
 ## [Unreleased]
 
+### Added
+
+- **Server relay** for NDI, so NDI Bridge is no longer needed. The picture travels over the normal Minecraft connection: a player on another network, or with no NDI runtime, still sees a wall's source. The feeder is the dedicated server itself when it sits on the source's LAN, or a player who shares their sources (`relay.share` in the client config). Frames are JPEG at 960 px / 30 fps by default (`config/ndidisplays-relay.toml`), about 1 MB/s per viewer. A slow link loses frames; the delay does not grow. Relayed sources appear in the source picker. The options page has the relay mode and sharing switches.
+
+### Changed
+
+- Network protocol `2`: client and server must both run this version.
+
 ## [1.4.1-beta.1] - 2026-10-14
 
 CurseForge beta.

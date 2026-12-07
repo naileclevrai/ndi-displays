@@ -22,7 +22,27 @@ public final class ClientConfig {
         NEVER
     }
 
+    public enum RelayMode {
+        /** Use the server relay only for sources this machine cannot receive itself. */
+        AUTO,
+        /** Always take relayed sources from the server, even ones visible locally. */
+        ALWAYS,
+        /** Never use the relay; receive NDI locally only. */
+        OFF
+    }
+
+    public enum ShareMode {
+        /** Share local sources only when hosting (singleplayer opened to LAN). */
+        AUTO,
+        /** Offer local NDI sources to the server relay. Set this on the venue/operator machine. */
+        ALWAYS,
+        /** Never upload anything. */
+        NEVER
+    }
+
     public static final ForgeConfigSpec SPEC;
+    public static final ForgeConfigSpec.EnumValue<RelayMode> RELAY_MODE;
+    public static final ForgeConfigSpec.EnumValue<ShareMode> RELAY_SHARE;
     public static final ForgeConfigSpec.EnumValue<BroadcastMode> BROADCAST_MODE;
     public static final ForgeConfigSpec.BooleanValue HANDHELD_BROADCAST;
     public static final ForgeConfigSpec.IntValue CAMERA_RANGE;
@@ -78,6 +98,22 @@ public final class ClientConfig {
         CAMERA_RANGE_UNLIMITED = builder
                 .comment("Ignore cameraRange: every active camera in the loaded world keeps sending.")
                 .define("cameraRangeUnlimited", false);
+        builder.pop();
+
+        builder.comment("NDI relay through the Minecraft server (no NDI Bridge needed).",
+                        "Players who cannot see a source on their own network get its picture",
+                        "from the server instead, over the normal game connection.")
+                .push("relay");
+        RELAY_MODE = builder
+                .comment("AUTO: relay only what this machine cannot receive. ALWAYS: prefer the relay.",
+                        "OFF: local NDI only.")
+                .defineEnum("mode", RelayMode.AUTO);
+        RELAY_SHARE = builder
+                .comment("Upload this machine's local NDI sources for players who cannot receive them.",
+                        "Anyone on the server can then put those sources on a wall, so only enable it",
+                        "on a machine whose NDI sources are meant for the show.",
+                        "AUTO: only when hosting a LAN world. ALWAYS: share. NEVER: do not share.")
+                .defineEnum("share", ShareMode.AUTO);
         builder.pop();
 
         builder.comment("Drone gamepad bindings. Values are button:N, axis:N, or unbound.",

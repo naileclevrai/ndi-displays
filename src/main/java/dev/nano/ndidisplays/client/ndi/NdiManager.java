@@ -35,6 +35,11 @@ public final class NdiManager {
     private static DevolayFinder finder;
     private static Thread finderThread;
     private static final Map<String, NdiStream> streams = new ConcurrentHashMap<>();
+    /** Map-key prefix for receivers the relay uploader forces local, beside the walls' own. */
+    private static final String LOCAL_KEY = "\u0000local\u0000";
+    /** Set once the finder has had time to see the LAN, so AUTO relay does not fire at startup. */
+    private static volatile long discoveryReadyAt = Long.MAX_VALUE;
+    private static long lastRelayCheck;
 
     /** Kept short so a blocking discovery wait cannot stall receiver creation for long. */
     private static final int FIND_WAIT_MS = 500;
@@ -81,6 +86,7 @@ public final class NdiManager {
             finderThread = new Thread(NdiManager::runFinderLoop, "NDI-Finder");
             finderThread.setDaemon(true);
             finderThread.start();
+            discoveryReadyAt = System.currentTimeMillis() + 3_000;
             LOGGER.info("[ndidisplays] NDI runtime initialised: {}", ndiVersion());
         } catch (Throwable t) {
             available = false;
@@ -134,13 +140,50 @@ public final class NdiManager {
 
     public static String getStatus() {
         ensureInit();
+        if (!available && dev.nano.ndidisplays.client.relay.RelayClient.isActive()) {
+            return "No local NDI runtime — walls use the server relay";
+        }
         return status;
     }
 
-    /** Names of all NDI sources currently visible on the network. */
+    /**
+     * Names of every source a wall can show: those visible on this machine's network, plus
+     * those the Minecraft server can relay.
+     */
     public static List<String> getSourceNames() {
         ensureInit();
+        List<String> relayed = dev.nano.ndidisplays.client.relay.RelayClient.catalog();
+        if (relayed.isEmpty()) {
+            return sourceNames;
+        }
+        java.util.LinkedHashSet<String> all = new java.util.LinkedHashSet<>(sourceNames);
+        all.addAll(relayed);
+        return List.copyOf(all);
+    }
+
+    /** Names of the NDI sources visible on this machine's own network only. */
+    public static List<String> getLocalSourceNames() {
+        ensureInit();
         return sourceNames;
+    }
+
+    /** Whether the local finder has had a few seconds to discover the LAN. */
+    public static boolean localDiscoveryReady() {
+        return System.currentTimeMillis() >= discoveryReadyAt;
+    }
+
+    /** Whether a local source matches {@code name} by the same rule receivers connect with. */
+    public static boolean hasLocalSource(String name) {
+        if (name == null || name.isBlank() || !isAvailable()) {
+            return false;
+        }
+        String needle = name.toLowerCase(Locale.ROOT);
+        for (String sourceName : sourceNames) {
+            if (sourceName.equals(name) || sourceName.toLowerCase(Locale.ROOT).contains(needle)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -218,28 +261,111 @@ public final class NdiManager {
         }
     }
 
-    /** Called from renderers; returns null when NDI is unavailable or no name is set. */
+    /**
+     * Called from renderers; returns null when no name is set, or when the source can come
+     * neither from local NDI nor from the server relay.
+     *
+     * A source this machine cannot receive itself is drawn from the Minecraft server's relay
+     * when the server offers it, which works with no NDI runtime installed at all.
+     */
     public static NdiStream acquire(String sourceName) {
-        if (sourceName == null || sourceName.isBlank() || !isAvailable()) {
+        if (sourceName == null || sourceName.isBlank()) {
             return null;
         }
-        NdiStream stream = streams.computeIfAbsent(sourceName, NdiStream::new);
+        NdiStream stream = streams.get(sourceName);
+        if (stream == null) {
+            String relay = dev.nano.ndidisplays.client.relay.RelayClient.relayNameFor(sourceName);
+            if (relay != null) {
+                stream = streams.computeIfAbsent(sourceName, n -> NdiStream.relayed(n, relay));
+            } else if (isAvailable()) {
+                stream = streams.computeIfAbsent(sourceName, NdiStream::new);
+            } else {
+                return null;
+            }
+        }
         stream.touch();
         return stream;
     }
 
+    /** A local receiver regardless of relay settings, for uploading this source to the relay. */
+    public static NdiStream acquireLocal(String sourceName) {
+        if (sourceName == null || sourceName.isBlank() || !isAvailable()) {
+            return null;
+        }
+        // A wall on this machine already receiving the source locally: share its receiver
+        // rather than pulling the same stream off the LAN twice.
+        NdiStream stream = streams.get(sourceName);
+        if (stream == null || stream.isRelayed()) {
+            stream = streams.computeIfAbsent(LOCAL_KEY + sourceName, k -> new NdiStream(sourceName));
+        }
+        stream.touch();
+        return stream;
+    }
+
+    /** Relay source names that walls on this client are drawing. */
+    public static java.util.Set<String> relayedNames() {
+        java.util.Set<String> names = new java.util.HashSet<>();
+        for (NdiStream stream : streams.values()) {
+            if (stream.isRelayed()) {
+                names.add(stream.getRelayName());
+            }
+        }
+        return names;
+    }
+
+    /** Every relayed stream fed by relay source {@code relayName}. */
+    public static void forEachRelayed(String relayName, java.util.function.Consumer<NdiStream> action) {
+        for (NdiStream stream : streams.values()) {
+            if (stream.isRelayed() && relayName.equals(stream.getRelayName())) {
+                action.accept(stream);
+            }
+        }
+    }
+
     /** Client tick: shut down streams nothing has rendered recently. */
     public static void tick() {
+        dev.nano.ndidisplays.client.relay.RelayClient.tick();
         if (streams.isEmpty()) {
             return;
         }
         long now = System.currentTimeMillis();
+        if (now - lastRelayCheck > 1_000) {
+            lastRelayCheck = now;
+            switchSources(now);
+        }
         streams.entrySet().removeIf(e -> {
             if (now - e.getValue().getLastUsed() > STREAM_IDLE_TIMEOUT_MS) {
                 e.getValue().shutdown();
                 return true;
             }
             return false;
+        });
+    }
+
+    /**
+     * Moves a wall between local reception and the relay when that choice changes: the server
+     * starts or stops offering a source, the LAN gains or loses it, or the mode is changed.
+     * The stream is only dropped here; the next render re-acquires it from the right place.
+     */
+    private static void switchSources(long now) {
+        streams.entrySet().removeIf(e -> {
+            if (e.getKey().startsWith(LOCAL_KEY)) {
+                return false;
+            }
+            NdiStream stream = e.getValue();
+            String relay = dev.nano.ndidisplays.client.relay.RelayClient.relayNameFor(e.getKey());
+            boolean drop;
+            if (stream.isRelayed()) {
+                drop = !java.util.Objects.equals(relay, stream.getRelayName());
+            } else {
+                // A local receiver whose source is on the LAN never moves (relayNameFor is null
+                // for it in AUTO); one that is waiting on a source the LAN does not have does.
+                drop = relay != null && now - stream.getCreatedAt() > 3_000;
+            }
+            if (drop) {
+                stream.shutdown();
+            }
+            return drop;
         });
     }
 
